@@ -33,7 +33,7 @@ export function askWeek({ names: n, settings: s, hours: h, week }) {
     ${field("What to call it", text("shift", n.shift, "Shop, hospital, second job"))}
     ${dayPicker("shift", "Days you usually have a shift", on((d) => d.shift))}
     ${field("Travel each way (min)", mins("travel_to_min", s.travel_to_min))}
-    <p class="empty">Add each shift's times on the Schedule page as you get them.</p></div>
+    <p class="empty">Add each shift's times on the Schedule page as you get them. You can add more jobs there too.</p></div>
   <div class="part">${toggle("has_class", "I have a regular class or activity", Boolean(n.class))}
     ${field("What to call it", text("class", n.class, "College, gym, yoga"))}
     ${dayPicker("class", "Which days", s.class_days || [0, 1, 2, 3, 4, 5, 6])}
@@ -104,7 +104,7 @@ const form = () => html`<form data-form="setup" novalidate>
     <div class="part">${toggle("has_pay", "Show my paydays", false)}
       ${field("Paid", html`<select name="every">${options(PAY_CYCLES, 14)}</select>`)}
       ${field("Last payday", html`<input type="date" name="first_payday" value="${nowIn(phoneZone()).day}">`)}</div>
-    <p class="empty">Add your bills, budget and cards on the Budget and Debt pages when you're ready.</p></section>
+    <p class="empty">Add your bills, budget and cards on the Money page when you're ready.</p></section>
   <p class="problem" role="alert"></p><button class="btn main">Start using the app</button>
   ${store.isEmptyAccount() ? html`<button type="button" class="btn quiet" data-act="sign-out">Sign out</button>` : html`<button type="button" class="btn quiet" data-act="setup-back">Go back</button>`}</form>`;
 

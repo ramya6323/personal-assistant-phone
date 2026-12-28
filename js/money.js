@@ -1,21 +1,49 @@
-// Money maths: paydays, bills and the credit card payoff plan (core/money.py, in JavaScript).
+// Money maths: paydays, bills and the credit card payoff plan.
 
-import { addDays, lastOfMonth, makeDay } from "./dates.js";
+import { addDays, addMonths, lastOfMonth, makeDay } from "./dates.js";
 
 export const cents = (x) => Number(x.toFixed(2));
 export const sum = (list) => list.reduce((a, b) => a + b, 0);
-export const dollars = (x) => (x < 0 ? "-$" : "$")
-  + Math.abs(x).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// Each currency's symbol, and the country whose way of grouping digits it uses (₹1,00,000.00).
+const CURRENCIES = { CAD: ["$", "en-CA"], USD: ["$", "en-US"], INR: ["₹", "en-IN"], GBP: ["£", "en-GB"], EUR: ["€", "en-IE"], AUD: ["$", "en-AU"] };
+export const CURRENCY_CODES = Object.keys(CURRENCIES);
+let [sign, place] = CURRENCIES.CAD;
+export function useCurrency(code) { [sign, place] = CURRENCIES[code] || CURRENCIES.CAD; }
+export const symbol = () => sign;
+export const whole = (x) => sign + x.toLocaleString(place);
+export const dollars = (x) => (x < 0 ? "-" : "") + sign
+  + Math.abs(x).toLocaleString(place, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const grossPerMonth = (hourly, hoursPerWeek) => cents(hourly * hoursPerWeek * 52 / 12);
+
+export const PAY_CYCLES = [[7, "every week"], [14, "every 2 weeks"], [28, "every 4 weeks"], ["semi", "twice a month (15th and last day)"], ["month", "once a month"]];
+
+// The laptop app only understands a number of days, so monthly pay is saved as about 30 days plus its real cycle.
+const CYCLE_DAYS = { semi: 15, month: 30 };
+export const cycleOf = (job) => (job.cycle && CYCLE_DAYS[job.cycle] === job.every_days ? job.cycle : job.every_days || 14);
+export const cycleFields = (value) => (value in CYCLE_DAYS ? { every_days: CYCLE_DAYS[value], cycle: value } : { every_days: Number(value), cycle: null });
+export const cycleName = (job) => PAY_CYCLES.find(([v]) => v === cycleOf(job))?.[1] || `every ${job.every_days} days`;
+
+/** The payday after `d`. The nth monthly payday is counted from the first, so the 31st stays the last day. */
+function payAfter(job, d, n) {
+  const cycle = cycleOf(job);
+  if (cycle === "month") return addMonths(job.first_payday, n);
+  if (cycle === "semi") {
+    const [y, m, day] = d.split("-").map(Number), last = lastOfMonth(y, m);
+    if (day < 15) return makeDay(y, m, 15);
+    return day < last ? makeDay(y, m, last) : addDays(d, 15);
+  }
+  return addDays(d, Math.max(1, Math.trunc(cycle)));
+}
 
 /** The next paydays on or after `start`, from each job's first payday and pay cycle. */
 export function paydays(income, start, count) {
   const out = [];
   for (const job of income) {
-    const step = Math.max(1, Math.trunc(job.every_days || 14));
-    let d = job.first_payday;
-    while (d < start) d = addDays(d, step);
-    for (let i = 0; i < count; i++) { out.push({ date: d, from: job.source }); d = addDays(d, step); }
+    let d = job.first_payday, n = 0;
+    const next = () => { n += 1; d = payAfter(job, d, n); };
+    while (d < start) next();
+    for (let i = 0; i < count; i++) { out.push({ date: d, from: job.source }); next(); }
   }
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, count);
 }

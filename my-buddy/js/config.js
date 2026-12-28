@@ -8,3 +8,6 @@ export const SAVE_AS = globalThis.window?.AndroidApp ? "assistant" : "family";
 
 export const SUPABASE_URL = "https://wqbkrhlztrzwwjskrogc.supabase.co";
 export const SUPABASE_KEY = "sb_publishable_LLLgkurshQleuydUVO-xrw_l9YlLUKO";      // the "publishable" key
+
+// The original version (one folder up) shares most files with this one. This says which one is running.
+export const FAMILY = true;

@@ -20,6 +20,14 @@ const PATHS = {
   budget: "M3 7h18v11H3zM12 15a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM6 10v.01M18 15v.01",
   share: "M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1",
   debt: "M4 5v15h16M8 9l4 3 3 0 4 4M19 12v4h-4",
+  money: "M3 7h18v11H3zM12 15a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM6 10v.01M18 15v.01",
+  job: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
+  bill: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+  card: "M3 6h18v12H3zM3 10h18M6 15h4",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2",
+  task: "M4 5h16v14H4zM8 12l3 3 5-6",
+  cart: "M3 4h3l2 11h10l2-8H7M9 20v.01M17 20v.01",
+  edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
   back: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", close: "M6 6l12 12M18 6 6 18", plus: "M12 5v14M5 12h14",
   calendar: "M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM4 10h16M8 3v4M16 3v4",
@@ -30,7 +38,16 @@ export const icon = (name) => html`<svg class="icon" viewBox="0 0 24 24" aria-hi
 
 // ---- pieces used on several pages ----------------------------------------------------------
 export const note = (kind, body) => html`<div class="note ${kind}">${icon(kind === "warn" ? "alert" : "bell")}<div>${body}</div></div>`;
-export const tile = (label, value, sub) => html`<div class="tile"><span>${label}</span><b>${value}</b><small>${sub}</small></div>`;
+export const tile = (label, value, sub, act) => (act
+  ? html`<button class="tile" data-act="${act}"><span>${label}${icon("edit")}</span><b>${value}</b><small>${sub}</small></button>`
+  : html`<div class="tile"><span>${label}</span><b>${value}</b><small>${sub}</small></div>`);
+/** The buttons at the top of a page that switch between its parts, like #money/bills. */
+export const parts = (page, items, selected) => html`<div class="pick parts" role="navigation" aria-label="Parts of this page">${items.map(([id, text]) =>
+  html`<a href="#${page}/${id}" ${id === selected ? "aria-current=page" : ""}>${text}</a>`)}</div>`;
+/** One line of a list that opens something to edit. */
+export const editLine = (act, arg, what, small, end = "") => html`<li><button class="line" data-act="${act}" data-arg="${arg}">
+  <span class="what">${what}${small && html`<small>${small}</small>`}</span>${end && html`<b>${end}</b>`}${icon("next")}</button></li>`;
+export const saveBar = (label) => html`<div class="savebar"><p class="problem" role="alert"></p><button class="btn main">${label}</button></div>`;
 export const field = (label, control, hint) => html`<label class="field"><span>${label.replace("($)", `(${symbol()})`)}</span>${control}${hint && html`<small>${hint}</small>`}</label>`;
 export const toggle = (name, label, on) => html`<label class="toggle"><span>${label}</span><input type="checkbox" role="switch" name="${name}" ${on ? "checked" : ""}></label>`;
 export const options = (list, selected) => list.map((o) => {

@@ -1,14 +1,15 @@
+// Credit cards and the payoff plan. js/views/money.js puts this on the Money page.
+
 import * as store from "../store.js";
 import { addMonths, monthYear, shortDay, shortMonth } from "../dates.js";
-import { dollars, payoff, sum } from "../money.js";
-import { field, html, icon, moneyInput, note, pick, tile, toast } from "../ui.js";
+import { cents, dollars, payoff, sum, whole } from "../money.js";
+import { closeSheet, field, html, icon, moneyInput, note, openSheet, options, pick, tile, toast } from "../ui.js";
 import { rowSheet, saveRow } from "./budget.js";
 import { calendarToday } from "./today.js";
 
 let trial = null;                // a payment being tried out, before it's made the plan
 let strategy = "avalanche";
 let chart = null;                // what the balance chart needs to draw itself
-export const title = () => "Debt payoff";
 const thisMonth = () => `${calendarToday().slice(0, 7)}-01`;
 
 export function render() {
@@ -17,8 +18,9 @@ export function render() {
   const owed = sum(cards.map((c) => Number(c.balance)));
   chart = null;
   return html`
-  <section><ul class="rows">${cards.map((c, i) => html`<li><button class="line" data-act="card-row" data-arg="${i}"><i class="dot s${i % 4}"></i>
-      <span class="what">${c.name}<small>${c.apr}% interest, ${c.min_payment ? `${dollars(Number(c.min_payment))} minimum` : "minimum is a guess"}</small></span><b>${dollars(Number(c.balance))}</b></button></li>`)}</ul>
+  ${owed > 0 && html`<button class="btn main" data-act="card-payment">${icon("plus")}Add a payment</button>`}
+  <section><div class="head"><h2>Your cards</h2>${cards.length > 0 && html`<span>tap to change</span>`}</div><ul class="rows">${cards.map((c, i) => html`<li><button class="line" data-act="card-row" data-arg="${i}"><i class="dot s${i % 4}"></i>
+      <span class="what">${c.name}<small>${c.apr}% interest, ${c.min_payment ? `${dollars(Number(c.min_payment))} minimum` : "minimum is a guess"}</small></span><b>${dollars(Number(c.balance))}</b>${icon("next")}</button></li>`)}</ul>
     <button class="btn" data-act="card-row">${icon("plus")}Add a card</button></section>
   ${owed > 0 ? results(cards, pay, planned, owed) : html`<p class="empty">${cards.length ? "Nothing owed. You did it." : "Add a card to see your payoff plan."}</p>`}
   ${progress()}`;
@@ -27,13 +29,14 @@ export function render() {
 function results(cards, pay, planned, owed) {
   const r = payoff(cards, pay, strategy), start = thisMonth();
   const controls = html`<section>
-    <div class="head"><h2>Monthly payment</h2></div>
+    <div class="head"><h2>What you plan to pay a month</h2></div>
     <div class="payment"><button class="round big" data-act="pay-step" data-arg="-25" aria-label="25 dollars less">−</button>
       <input id="pay" type="number" inputmode="decimal" min="1" step="0.01" data-change="pay" value="${pay}" aria-label="Monthly payment in dollars">
       <button class="round big" data-act="pay-step" data-arg="25" aria-label="25 dollars more">+</button></div>
     ${pay !== planned && html`<button class="btn main" data-act="pay-save">Make ${dollars(pay)} my plan</button>
       <button class="btn quiet" data-act="pay-reset">Back to ${dollars(planned)}</button>`}
     ${pick("strategy", [["avalanche", "Highest interest first"], ["snowball", "Smallest balance first"]], strategy, "Pay extra to")}</section>`;
+  if (!pay) return html`${controls}<p class="empty">Enter what you can pay towards your cards each month to see when you'll be debt-free.</p>`;
   if (!r.finished) return html`${controls}${note("warn", `${dollars(pay)} a month doesn't cover the interest and minimums. Try a bigger payment.`)}`;
 
   chart = { cards: cards.filter((c) => Number(c.balance) > 0).map((c) => c.name), all: cards.map((c) => c.name), rows: r.rows, months: r.months, start, cardsNow: cards };
@@ -81,7 +84,7 @@ export function after() {
   const x = (m) => left + m / c.months * (W - left - right), y = (v) => top + (1 - v / max) * (H - top - bottom);
   const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.innerHTML = html`${ticks.map((t) => html`<line class="grid" x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}"/><text x="${left - 6}" y="${y(t) + 4}" text-anchor="end">$${t.toLocaleString("en-CA")}</text>`)}
+  svg.innerHTML = html`${ticks.map((t) => html`<line class="grid" x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}"/><text x="${left - 6}" y="${y(t) + 4}" text-anchor="end">${whole(t)}</text>`)}
     <text x="${left}" y="${H - 4}">Now</text><text x="${W - right}" y="${H - 4}" text-anchor="end">${shortMonth(addMonths(c.start, c.months))}</text>
     ${series.map((s) => html`<path class="s${c.all.indexOf(s.name) % 4}" d="M${s.v.map((v, m) => `${x(m)} ${y(v)}`).join("L")}"/>`)}
     <line id="scrub" y1="${top}" y2="${H - bottom}" x1="-9" x2="-9"/>`;
@@ -104,9 +107,18 @@ function saveBalanceTotal() {
 export const actions = {
   "card-row": (i) => {
     const c = i === undefined ? {} : store.get("cards")[i];
-    rowSheet("card", "cards", i, html`${field("Name", html`<input name="name" type="text" required maxlength="60" value="${c.name || ""}">`)}
+    rowSheet("a card", "cards", i, html`${field("Name", html`<input name="name" type="text" required maxlength="60" value="${c.name || ""}">`)}
       ${field("Balance ($)", moneyInput("balance", c.balance, "required"))}${field("Interest rate (%)", moneyInput("apr", c.apr, 'required max=100'))}
       ${field("Minimum payment ($)", moneyInput("min", c.min_payment), "Leave blank to use a guess: 3% of the balance, at least $10.")}`, "card-row");
+  },
+  "card-payment": () => {
+    const cards = store.get("cards"), owing = cards.filter((c) => Number(c.balance) > 0);
+    if (!owing.length) { openSheet("Card payment", html`<p>${cards.length ? "Nothing is owed on your cards." : "Add a card first, then you can record payments to it."}</p>
+      <button class="btn main" data-act="card-row">${icon("plus")}Add a card</button>`); return; }
+    openSheet("Add a card payment", html`<form data-form="card-payment">
+      ${field("Card", html`<select name="card">${options(owing.map((c) => [c.name, `${c.name}, ${dollars(Number(c.balance))} owed`]))}</select>`)}
+      ${field("Amount paid ($)", moneyInput("amount", "", "required"), "The balance goes down by this much.")}
+      <p class="problem" role="alert"></p><button class="btn main">Save payment</button></form>`);
   },
   strategy: (s) => { strategy = s; },
   "pay-step": (n) => { trial = Math.max(25, (trial ?? Number(store.get("monthly_card_payment"))) + Number(n)); },
@@ -115,8 +127,20 @@ export const actions = {
 };
 export const changes = { pay: (_, el) => { trial = Number(el.value) > 0 ? Number(el.value) : null; } };
 export const forms = {
+  "card-payment": (f) => {
+    const cards = store.get("cards"), card = cards.find((c) => c.name === f.card), paid = Number(f.amount), owed = Number(card.balance);
+    if (!(paid > 0)) return "Enter an amount above zero.";
+    if (paid > owed) return `That's more than the ${dollars(owed)} owed on ${card.name}.`;
+    const day = calendarToday(), before = store.get("cards"), total = store.read("balance_history", day);
+    card.balance = cents(owed - paid);
+    store.put("cards", cards);
+    saveBalanceTotal();
+    closeSheet();
+    toast(`${card.name} is now ${dollars(card.balance)}`, () => { store.put("cards", before); store.write("balance_history", day, total); });
+  },
   "card-row": (f) => {
     const name = f.name.trim();
+    if (!name) return "Give the card a name first.";
     if (store.get("cards").some((c, i) => c.name === name && String(i) !== f.index)) return "You already have a card with that name.";
     saveRow("cards", f.index, { name, balance: Number(f.balance), apr: Number(f.apr), min_payment: f.min ? Number(f.min) : null });
     saveBalanceTotal();

@@ -1,10 +1,10 @@
+// The Appointments part of the Schedule page.
+
 import * as store from "../store.js";
 import { addDays, shortDay } from "../dates.js";
 import { daysAway, toIcs, upcoming, when } from "../appointments.js";
 import { closeSheet, field, giveFile, html, icon, openSheet, toast, toggle } from "../ui.js";
 import { calendarToday } from "./today.js";
-
-export const title = () => "Appointments";
 
 export function render() {
   const today = calendarToday(), all = store.list("appointments");
@@ -16,16 +16,16 @@ export function render() {
         <span>${shortDay(a.day)}, ${when(a)}${a.place && html`<br>${a.place}`}</span>${a.notes && html`<span>${a.notes}</span>`}</button>
       <button class="btn small" data-act="ics" data-arg="${a.id}">${icon("calendar")}Add to calendar</button></li>`)}</ul>`
     : html`<p class="empty">Nothing coming up. Add your first appointment above.</p>`}
-  <p class="empty">Today shows a reminder the day before. "Add to calendar" also sets a phone alert the day before.</p>
+  <p class="empty">Today shows a reminder the day before. "Add to calendar" ${window.AndroidApp ? "opens your phone's calendar, where you can add an alert" : "also sets a phone alert the day before"}.</p>
   ${past.length > 0 && html`<details><summary>Past appointments (${past.length})</summary><ul class="plain">${past.map((a) =>
     html`<li><span class="when wide">${shortDay(a.day)}</span> ${a.title}</li>`)}</ul></details>`}</section>`;
 }
 
-function sheet(id) {
+function sheet(id, day) {
   const a = id ? { id, ...store.read("appointments", id) } : {};
   openSheet(id ? "Edit appointment" : "Add an appointment", html`<form data-form="appt"><input type="hidden" name="id" value="${id || ""}">
     ${field("What is it?", html`<input name="title" type="text" required maxlength="120" placeholder="Dentist, interview, doctor" value="${a.title || ""}">`)}
-    ${field("Date", html`<input name="day" type="date" required value="${a.day || addDays(calendarToday(), 1)}">`)}
+    ${field("Date", html`<input name="day" type="date" required value="${a.day || day || addDays(calendarToday(), 1)}">`)}
     ${field("Time", html`<input name="time" type="time" value="${a.time || (id ? "" : "10:00")}">`)}
     ${toggle("allday", "All day", Boolean(id) && !a.time)}
     ${field("Where (optional)", html`<input name="place" type="text" maxlength="200" value="${a.place || ""}">`)}
@@ -35,9 +35,14 @@ function sheet(id) {
 }
 
 export const actions = {
-  appt: sheet,
+  appt: (id) => sheet(id),
+  "appt-on": (day) => sheet(undefined, day),
   ics: (id) => {
     const a = { id, ...store.read("appointments", id) };
+    if (window.AndroidApp) {
+      window.AndroidApp.addToCalendar(a.title, a.place || "", a.notes || "", a.day, a.time || "");
+      return;
+    }
     giveFile(`${a.title.slice(0, 30).replace(/[^\p{L}\p{N} -]/gu, "") || "appointment"}.ics`, toIcs(a), "text/calendar");
   },
 };

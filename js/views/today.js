@@ -19,8 +19,8 @@ const MANTRAS = ["I am calm, focused and capable.", "Good opportunities find me.
   "I am proud of the life I build.", "My hard work turns into wins."];
 
 const settings = () => store.get("settings");
-const now = () => planNow(settings().timezone);
-export const calendarToday = () => nowIn(settings().timezone).day;
+const now = () => planNow(store.zone());
+export const calendarToday = () => nowIn(store.zone()).day;
 // Day number counted the way Python counts it, so phone and laptop show the same line each day.
 const ordinal = (day) => Date.parse(`${day}T00:00:00Z`) / 86400000 + 719163;
 const daily = (items, day, step = 1) => items[(ordinal(day) * step) % items.length];
@@ -51,6 +51,7 @@ export function render() {
   ${onDay(appts, date).map((a) => note("info", html`<b>Today: ${a.title}</b>, ${at(a)}`))}
   ${onDay(appts, addDays(date, 1)).map((a) => note("info", html`<b>Tomorrow: ${a.title}</b>, ${at(a)}${a.notes && `. ${a.notes}`}`))}
   ${plan.warnings.map((w) => note("warn", w))}
+  ${plan.unknown.length > 0 && html`<button class="btn main" data-act="day" data-arg="${day}">Add today's hours</button>`}
   <p class="quote">${daily(QUOTES, day)}<br>${daily(MANTRAS, day, 5)}</p>
   ${water(day)}
   <section>
@@ -104,14 +105,14 @@ function money(date) {
     <div class="head"><h2>Money, next 7 days</h2></div>
     ${rows.length ? html`<ul class="rows">${rows.map((r) => html`<li class="line"><span class="when wide">${shortDay(r.date)}</span><span class="what">${r.what}</span><b>${r.amount}</b></li>`)}</ul>`
       : html`<p class="empty">No paydays or bills this week.</p>`}
-    ${missing.length > 0 && html`<p class="empty">Add due days on the Budget page to see these here: ${missing.join(", ")}.</p>`}
-    <button class="btn" data-act="expense">${icon("plus")}Log an expense</button></section>`;
+    ${missing.length > 0 && html`<p class="empty"><a href="#money/bills">Add due days</a> to see these here: ${missing.join(", ")}.</p>`}
+    <button class="btn" data-act="expense">${icon("plus")}Add an expense</button></section>`;
 }
 
 /** The expense form, also used from the Budget page. */
 export function expenseSheet(e = {}) {
   const cats = [...new Set([...store.get("budget").map((b) => b.item), "Other", ...(e.category ? [e.category] : [])])];
-  openSheet(e.id ? "Edit expense" : "Log an expense", html`<form data-form="expense"><input type="hidden" name="id" value="${e.id || ""}">
+  openSheet(e.id ? "Edit expense" : "Add an expense", html`<form data-form="expense"><input type="hidden" name="id" value="${e.id || ""}">
     ${field("Amount ($)", moneyInput("amount", e.amount, "required"))}
     ${field("Category", html`<select name="category">${options(cats, e.category)}</select>`)}
     ${field("What was it?", html`<input name="description" type="text" maxlength="200" value="${e.description || ""}">`)}

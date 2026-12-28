@@ -6,7 +6,7 @@
 import { addDays, DAY_NAMES, weekday } from "./dates.js";
 
 export const GROUPS = {
-  day_job: "Day job", shift: "Evening shift", class: "Class", recording: "Class", travel: "Travel",
+  day_job: "Day job", shift: "Shifts", class: "Class", recording: "Class", travel: "Travel",
   meal: "Meals", ready: "Personal", cook: "Personal", wind: "Personal", free: "Free time", sleep: "Sleep",
 };
 
@@ -29,22 +29,41 @@ export function dur(min) {
 export const blockKey = (b) => `${b.start}-${b.kind}`;
 const hasShift = (sp) => Array.isArray(sp.shift);
 
-/** What a day looks like: day job yes/no and its hours, and the shift. */
+/** Everything worked that day besides the main job, earliest first, with when to leave (L) and when you're home (H). */
+function shiftsOf(sp, cfg) {
+  const s = cfg.settings;
+  const main = hasShift(sp) ? [{ name: cfg.names.shift, time: sp.shift, to: s.travel_to_min, home: s.travel_home_min, main: true }] : [];
+  const extra = sp.extra.filter((x) => Array.isArray(x.time)).map((x) => ({ name: x.name, time: x.time, to: x.travel_to, home: x.travel_home }));
+  return [...main, ...extra].map((w) => ({ ...w, start: w.time[0], end: w.time[1], L: w.time[0] - Math.trunc(w.to || 0), H: w.time[1] + Math.trunc(w.home || 0) }))
+    .sort((a, b) => a.start - b.start);
+}
+
+/** What a day looks like: day job yes/no and its hours, the shift, any other jobs, and the class. */
 export function daySpec(day, cfg) {
   const base = cfg.overrides[day] || cfg.usual_week[weekday(day)];
+  const s = cfg.settings, n = cfg.names;
+  const usualClass = !s.class_days || s.class_days.includes(weekday(day));
+  const hasClass = Boolean(n.class && s.class_start && (base.class ?? usualClass));
+  const shift = n.shift ? base.shift : null;
   return {
-    day_job: Boolean(base.day_job),
+    day_job: Boolean(n.day_job && base.day_job),
     dj_start: toMin(base.dj_start || cfg.day_job_hours.start),
     dj_end: toMin(base.dj_end || cfg.day_job_hours.end),
-    shift: Array.isArray(base.shift) ? base.shift.map(toMin) : base.shift ?? null,
+    shift: Array.isArray(shift) ? shift.map(toMin) : shift ?? null,
+    extra: (cfg.extra_jobs || []).map((j) => {
+      const own = cfg.overrides[day]?.extra?.[j.id], time = own === undefined ? j.week[weekday(day)] : own;
+      return { id: j.id, name: j.name, travel_to: j.travel_to, travel_home: j.travel_home, time: Array.isArray(time) ? time.map(toMin) : time ?? null };
+    }).filter((x) => x.time),
+    class: hasClass ? [toMin(s.class_start), toMin(s.class_start) + Math.trunc(s.class_min)] : null,
   };
 }
 
+const commute = (s) => Math.trunc(s.commute_min || 0);      // travel to the main job, 0 when it's from home
+
 export function wakeTime(sp, cfg) {
-  const s = cfg.settings;
-  if (sp.day_job) return sp.dj_start - Math.trunc(s.wake_before_day_job_min);
-  if (hasShift(sp)) return Math.max(300, Math.min(450, sp.shift[0] - Math.trunc(s.travel_to_min) - 90));
-  return 450;
+  const s = cfg.settings, first = shiftsOf(sp, cfg)[0];
+  const usual = sp.day_job ? sp.dj_start - Math.trunc(s.wake_before_day_job_min) - commute(s) : 450;
+  return first ? Math.min(usual, Math.max(300, first.L - 90)) : usual;
 }
 
 export function planDay(day, cfg) {
@@ -55,15 +74,19 @@ export function planDay(day, cfg) {
   const add = (start, end, kind, label) => blocks.push({ start, end, kind, label });
 
   const djS = sp.dj_start, djE = sp.dj_end;
-  const sk = hasShift(sp) ? sp.shift : null;
-  const L = sk ? sk[0] - Math.trunc(s.travel_to_min) : null;       // leave home
-  const H = sk ? sk[1] + Math.trunc(s.travel_home_min) : null;     // back home
+  // Meals are planned around the main shift, or the first other job when there isn't one.
+  const works = shiftsOf(sp, cfg);
+  const job = works.find((w) => w.main) || works[0];
+  const sk = job ? job.time : null, L = job ? job.L : null, H = job ? job.H : null;
   const late = Boolean(sk && sk[0] <= 1080 && sk[1] >= 1170);
 
   if (sp.day_job) {
+    const go = commute(s);
     add(W, W + 20, "ready", "Wake up, water, get ready");
-    add(W + 20, djS - 5, "meal", "Breakfast before logging in");
-    add(djS, djE, "day_job", `${n.day_job} (${n.day_job_where})`);
+    add(W + 20, djS - go - 5, "meal", "Breakfast before logging in");
+    if (go) add(djS - go, djS, "travel", `Travel to ${n.day_job}`);
+    add(djS, djE, "day_job", n.day_job_where ? `${n.day_job} (${n.day_job_where})` : n.day_job);
+    if (go && !works.some((w) => w.L >= djS && w.L < djE + go)) add(djE, djE + go, "travel", "Travel home");
     if (660 >= djS && 690 <= djE) add(660, 690, "meal", "Lunch on your 30-min break");
     if (810 >= djS && 825 <= djE) {
       add(810, 825, "meal", late ? "Filling snack on your 1:30 break (no break on shift later)"
@@ -75,20 +98,22 @@ export function planDay(day, cfg) {
     add(W + 30, W + 55, "meal", "Breakfast");
   }
 
-  if (sk) {
-    add(L, sk[0], "travel", `Travel to ${n.shift}`);
-    add(sk[0], sk[1], "shift", `${n.shift} shift`);
-    add(sk[1], H, "travel", "Travel home");
-    if (sp.day_job && L < djE) {
-      warnings.push(`Travel to ${n.shift} overlaps your ${n.day_job} hours. Check these times.`);
-    } else if (sp.day_job && L - djE < 45) {
-      warnings.push(`Only ${L - djE} min between logging off and leaving for ${n.shift}. `
-        + "Pack your bag and dinner on your lunch break.");
+  works.forEach((w, i) => {
+    const before = works[i - 1], after = works[i + 1];
+    const from = before && w.L < before.H ? before.end : w.L;       // straight from the last job when there's no time to go home
+    if (w.start > from) add(from, w.start, "travel", `Travel to ${w.name}`);
+    add(w.start, w.end, "shift", `${w.name} shift`);
+    if (w.H > w.end && !(after && after.L < w.H)) add(w.end, w.H, "travel", "Travel home");
+    if (before && w.start < before.end) warnings.push(`${w.name} overlaps ${before.name}. Check these times.`);
+    if (sp.day_job && w.L < djE && w.H > djS) {
+      warnings.push(`${w.start >= djE ? "Travel to " : ""}${w.name} overlaps your ${n.day_job} hours. Check these times.`);
+    } else if (sp.day_job && w.L >= djE && w.L - djE < 45) {
+      warnings.push(`Only ${w.L - djE} min between logging off and leaving for ${w.name}. `
+          + "Pack your bag and dinner on your lunch break.");
     }
-  }
-  if (sp.shift === "tbd") {
-    warnings.push(`Add your ${n.shift} time for this day (Schedule page) so the plan can work around it.`);
-  }
+  });
+  const unknown = [sp.shift === "tbd" && n.shift, ...sp.extra.filter((x) => x.time === "tbd").map((x) => x.name)].filter(Boolean);
+  for (const name of unknown) warnings.push(`Add your ${name} time for this day so the plan can work around it.`);
 
   if (!sp.day_job) {
     if (sk && sk[0] <= 750 && sk[1] >= 810) {
@@ -104,7 +129,7 @@ export function planDay(day, cfg) {
   if (late) {
     add(L, L + 30, "meal", "Early dinner on the way: eat your packed meal while you travel");
     add(H + 5, H + 20, "meal", "Light snack if hungry (small, it's close to bedtime)");
-    notes.push(`No break at ${n.shift}: keep water and something quick to eat in your locker.`);
+    notes.push(`No break at ${job.name}: keep water and something quick to eat in your locker.`);
   } else if (sk && H > 1080 && H < 1290) {
     add(H + 10, H + 40, "meal", "Dinner");
   } else if (sk && sk[0] >= 1110) {
@@ -113,12 +138,10 @@ export function planDay(day, cfg) {
     add(1110, 1140, "meal", "Dinner");
   }
 
-  const classStart = toMin(s.class_start);
-  const classEnd = classStart + Math.trunc(s.class_min);
-  const missesClass = Boolean(sk && classStart < H && classEnd > L);
-  if (!missesClass) add(classStart, classEnd, "class", `${n.class} (live)`);
+  const missed = sp.class && works.find((w) => sp.class[0] < w.H && sp.class[1] > w.L);
+  if (sp.class && !missed) add(sp.class[0], sp.class[1], "class", `${n.class} (live)`);
 
-  if (sp.day_job && !sk && sp.shift !== "tbd") {
+  if (sp.day_job && !sk && !unknown.length) {
     add(djE + 60, djE + 150, "cook", "Cook and prep meals for the busy days");
   }
 
@@ -143,7 +166,7 @@ export function planDay(day, cfg) {
   }
 
   return {
-    day, spec: sp, wake: W, leave: L, blocks, warnings, notes, bed, nextWake, sleep, missesClass,
+    day, spec: sp, wake: W, leave: L, blocks, warnings, notes, bed, nextWake, sleep, missesClass: Boolean(missed), missedFor: missed?.name, unknown, leaves: works.map((w) => w.L),
     gaps: gaps.filter((g) => g[1] <= bed - 30), edited: day in cfg.overrides,
   };
 }
@@ -170,8 +193,8 @@ export function planWeek(monday, cfg) {
       break;
     }
     p.notes.push(placed
-      ? `You'll be at ${cfg.names.shift} during class, so watch the recording on ${placed}.`
-      : `You'll be at ${cfg.names.shift} during class. No free hour left this week, `
+      ? `You'll be at ${p.missedFor} during class, so watch the recording on ${placed}.`
+      : `You'll be at ${p.missedFor} during class. No free hour left this week, `
         + "so catch up on the recording early next week.");
   });
 
@@ -197,7 +220,7 @@ export function reminders(p, on, waterEvery) {
   if (on.water) for (let t = p.wake + waterEvery; t < p.bed - 59; t += waterEvery) r.push([t, "Drink a glass of water"]);
   if (on.shift_prep && p.leave !== null) {
     if (p.spec.day_job) r.push([675, "Pack your bag and dinner now"]);
-    r.push([p.leave - 10, "Leave in 10 min"]);
+    p.leaves.forEach((t) => r.push([t - 10, "Leave in 10 min"]));
   }
   if (on.class) p.blocks.filter((b) => b.kind === "class").forEach((b) => r.push([b.start - 10, "Class starts in 10 min"]));
   if (on.bedtime) r.push([p.bed - 30, "Start winding down: shower, screens off"], [p.bed, "Bedtime"]);

@@ -16,17 +16,24 @@ export const dollars = (x) => (x < 0 ? "-" : "") + sign
   + Math.abs(x).toLocaleString(place, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const grossPerMonth = (hourly, hoursPerWeek) => cents(hourly * hoursPerWeek * 52 / 12);
 
-export const PAY_CYCLES = [[7, "every week"], [14, "every 2 weeks"], ["semi", "twice a month (15th and last day)"], ["month", "once a month"]];
+export const PAY_CYCLES = [[7, "every week"], [14, "every 2 weeks"], [28, "every 4 weeks"], ["semi", "twice a month (15th and last day)"], ["month", "once a month"]];
+
+// The laptop app only understands a number of days, so monthly pay is saved as about 30 days plus its real cycle.
+const CYCLE_DAYS = { semi: 15, month: 30 };
+export const cycleOf = (job) => (job.cycle && CYCLE_DAYS[job.cycle] === job.every_days ? job.cycle : job.every_days || 14);
+export const cycleFields = (value) => (value in CYCLE_DAYS ? { every_days: CYCLE_DAYS[value], cycle: value } : { every_days: Number(value), cycle: null });
+export const cycleName = (job) => PAY_CYCLES.find(([v]) => v === cycleOf(job))?.[1] || `every ${job.every_days} days`;
 
 /** The payday after `d`. The nth monthly payday is counted from the first, so the 31st stays the last day. */
 function payAfter(job, d, n) {
-  if (job.every_days === "month") return addMonths(job.first_payday, n);
-  if (job.every_days === "semi") {
+  const cycle = cycleOf(job);
+  if (cycle === "month") return addMonths(job.first_payday, n);
+  if (cycle === "semi") {
     const [y, m, day] = d.split("-").map(Number), last = lastOfMonth(y, m);
     if (day < 15) return makeDay(y, m, 15);
     return day < last ? makeDay(y, m, last) : addDays(d, 15);
   }
-  return addDays(d, Math.max(1, Math.trunc(job.every_days || 14)));
+  return addDays(d, Math.max(1, Math.trunc(cycle)));
 }
 
 /** The next paydays on or after `start`, from each job's first payday and pay cycle. */

@@ -106,9 +106,12 @@ export function saveItem(collection, item) {
   return id;
 }
 
+/** The time zone to use: undefined means the phone's own, which is right even while travelling. */
+export const zone = () => { const s = get("settings"); return s.timezone_auto === false ? s.timezone : undefined; };
+
 export const planConfig = () => ({
   settings: get("settings"), names: get("names"), day_job_hours: get("day_job_hours"),
-  usual_week: get("usual_week"), overrides: Object.fromEntries(all("day_overrides")),
+  usual_week: get("usual_week"), extra_jobs: get("extra_jobs", []), overrides: Object.fromEntries(all("day_overrides")),
 });
 
 /** Everything, in the same layout as the laptop app's backup file, plus the exact records to restore from. */
