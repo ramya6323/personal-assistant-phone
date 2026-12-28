@@ -2,7 +2,7 @@
 
 My day and my money on my phone: today's plan, appointments, budget and credit card payoff. It installs on
 iPhone and Android from a link, works offline, and shares its data with my
-[laptop app](https://github.com/Selenophile6323/personal-assistant) (Python and Streamlit).
+[laptop app](https://github.com/Ramya6323/personal-assistant) (Python and Streamlit).
 
 **Built with:** JavaScript, HTML, CSS, Supabase (PostgreSQL). No framework and no build step.
 
