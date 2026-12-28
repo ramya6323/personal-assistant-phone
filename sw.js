@@ -1,11 +1,10 @@
 // The "service worker": keeps a copy of the app's files on the phone so it opens with no internet.
 // It only handles the app's own files. Your data is saved by js/store.js, not here.
 
-const CACHE = "assistant-v1";
+const CACHE = "family-v1";      // raise the number whenever a file changes
 const FILES = ["./", "index.html", "styles.css", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png",
-  "js/app.js", "js/appointments.js", "js/cloud.js", "js/config.js", "js/dates.js", "js/money.js", "js/planner.js",
-  "js/sample.js", "js/store.js", "js/ui.js", "js/views/account.js", "js/views/appointments.js", "js/views/budget.js",
-  "js/views/debt.js", "js/views/schedule.js", "js/views/settings.js", "js/views/today.js"];
+  "js/app.js",
+  "js/appointments.js", "js/cloud.js", "js/config.js", "js/dates.js", "js/money.js", "js/planner.js", "js/sample.js", "js/store.js", "js/ui.js", "js/views/account.js", "js/views/appointments.js", "js/views/budget.js", "js/views/debt.js", "js/views/schedule.js", "js/views/settings.js", "js/views/setup.js", "js/views/today.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE)
@@ -15,7 +14,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys()
-    .then((names) => Promise.all(names.filter((n) => n.startsWith("assistant-") && n !== CACHE).map((n) => caches.delete(n))))
+    .then((names) => Promise.all(names.filter((n) => n.startsWith("family-") && n !== CACHE).map((n) => caches.delete(n))))
     .then(() => self.clients.claim()));
 });
 
