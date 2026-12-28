@@ -4,6 +4,7 @@ import { blockKey, dur, fmt, nowAndNext, planWeek, reminders, timeline } from ".
 import { billDates, dollars, paydays } from "../money.js";
 import { onDay, when } from "../appointments.js";
 import { blockRow, closeSheet, field, hours, html, icon, moneyInput, note, openSheet, options, ribbon, toast } from "../ui.js";
+import * as steps from "./steps.js";
 
 const QUOTES = ["Small steps add up.", "Show up, even on slow days.", "Rest is part of the work.",
   "Progress, not perfection.", "You've handled hard days before.", "One task at a time.",
@@ -54,6 +55,7 @@ export function render() {
   ${plan.unknown.length > 0 && html`<button class="btn main" data-act="day" data-arg="${day}">Add today's hours</button>`}
   <p class="quote">${daily(QUOTES, day)}<br>${daily(MANTRAS, day, 5)}</p>
   ${water(day)}
+  ${steps.card()}
   <section>
     <div class="head"><h2>Checklist</h2><span>${ticked} of ${items.length} done</span></div>
     <ul class="rows">${items.map((b) => html`<li><label class="tick ${b.end <= minute ? "past" : ""}">
@@ -123,7 +125,9 @@ export function expenseSheet(e = {}) {
     ${e.id && html`<button type="button" class="btn quiet" data-act="delete-item" data-arg="expenses/${e.id}">Delete</button>`}</form>`);
 }
 
+export const after = steps.after;
 export const actions = {
+  ...steps.actions,
   water: (step) => { const { day } = now(); store.write("water", day, Math.max(0, (store.read("water", day) || 0) + Number(step))); },
   expense: () => expenseSheet(),
   "delete-item": (arg) => {
@@ -139,6 +143,7 @@ export const changes = {
   good: (key, el) => store.write("gratitude", key, el.value.trim() || undefined),
 };
 export const forms = {
+  ...steps.forms,
   expense: ({ id, amount, ...rest }) => {
     if (!(Number(amount) > 0)) return "Enter an amount above zero.";
     store.saveItem("expenses", { ...(id && { id }), ...rest, amount: Number(amount) });

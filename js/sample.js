@@ -196,6 +196,7 @@ const KV = {
   "spreadsheet_plan": null
 };
 const WATER = {"2026-12-16": 6, "2026-12-15": 8, "2026-12-14": 8, "2026-12-13": 6, "2026-12-12": 7, "2026-12-11": 8, "2026-12-10": 8, "2026-12-09": 9, "2026-12-08": 8, "2026-12-07": 5, "2026-12-06": 8, "2026-12-05": 5, "2026-12-04": 8};
+const STEPS = [6120, 8430, 9210, 4875, 7340, 10260, 8015, 5630, 8890, 7725, 11040, 6480, 8350, 5240];       // the last one is today
 const EXPENSES = [
   {"day": "2026-12-02", "category": "Groceries", "description": "Weekly groceries", "amount": 82.4, "method": "Debit"},
   {"day": "2026-12-05", "category": "Personal expenses", "description": "Coffee with a friend", "amount": 11.25, "method": "Credit"},
@@ -210,6 +211,7 @@ export function sampleRecords(today = nowIn(KV.settings.timezone).day) {
   const out = {};
   for (const [k, v] of Object.entries(KV)) out[`kv/${k}`] = structuredClone(v);
   for (const [day, n] of Object.entries(WATER)) out[`water/${move(day)}`] = n;
+  STEPS.forEach((n, i) => { out[`kv/steps_${addDays(today, i - STEPS.length + 1)}`] = n; });
   EXPENSES.forEach((e, i) => { out[`expenses/sample-${i}`] = { ...e, day: move(e.day) }; });
   out["appointments/sample-0"] = { day: addDays(today, 1), time: "15:30", title: "Dentist", place: "Main St clinic", notes: "Bring insurance card" };
   out[`balance_history/${today}`] = KV.cards.reduce((t, c) => t + c.balance, 0);

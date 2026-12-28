@@ -19,11 +19,17 @@ Without signing in, the app shows made-up sample data.
 
 ## Finding things
 
-- **Today:** what's on now, water, checklist, and the week's bills and paydays.
+- **Today:** what's on now, water, steps, checklist, and the week's bills and paydays.
 - **Schedule:** Week, Jobs and Appointments. Tap a day to change it, or set a whole week's hours at once.
 - **+ button:** add an expense, paycheque, card payment, bill, appointment, job or this week's hours from any page.
 - **Money:** Spending, Bills (tick when paid), Pay and Cards.
 - **Settings:** each line opens a small form. The time zone follows the phone unless you pick one.
+
+## Daily steps
+
+A web app can't read Apple Health, so an iPhone Shortcut reads today's step count and sends it to one small
+database function (`supabase/steps.sql`). It needs a secret key made by the app, and can only add steps. The
+steps card on Today shows how to set it up, and steps can be typed in too.
 
 ## How it's built
 
@@ -39,6 +45,7 @@ js/store.js               saves on the phone first, then syncs
 js/cloud.js               sign-in, and sending and fetching changed rows
 sw.js                     keeps a copy of the app's files so it opens offline
 supabase/setup.sql        the database table and its privacy rules
+supabase/steps.sql        lets the iPhone Shortcut add steps
 tests/                    run with: npm test
 ```
 
