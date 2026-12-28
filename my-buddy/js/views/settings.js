@@ -34,7 +34,7 @@ export function render() {
   <section><div class="head"><h2>Backup</h2></div><p class="empty">A file with everything in the app. Keep it somewhere private.</p>
     <button class="btn" data-act="backup">Save a backup file</button>
     <button class="btn quiet" data-act="restore">Restore a backup file</button></section>
-  <p class="empty">Test version 0.2</p>`;
+  <p class="empty">Test version 0.3</p>`;
 }
 
 export const actions = {

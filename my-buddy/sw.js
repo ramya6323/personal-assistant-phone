@@ -1,7 +1,7 @@
 // The "service worker": keeps a copy of the app's files on the phone so it opens with no internet.
 // It only handles the app's own files. Your data is saved by js/store.js, not here.
 
-const CACHE = "family-v1";      // raise the number whenever a file changes
+const CACHE = "family-v2";      // raise the number whenever a file changes
 const FILES = ["./", "index.html", "styles.css", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png",
   "js/app.js",
   "js/appointments.js", "js/cloud.js", "js/config.js", "js/dates.js", "js/money.js", "js/planner.js", "js/sample.js", "js/store.js", "js/ui.js", "js/views/account.js", "js/views/appointments.js", "js/views/budget.js", "js/views/debt.js", "js/views/schedule.js", "js/views/settings.js", "js/views/setup.js", "js/views/today.js"];
